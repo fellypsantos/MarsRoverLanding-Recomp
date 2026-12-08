@@ -1,0 +1,35 @@
+# Allowlist: everything is ignored unless it is listed below. A working copy
+# also holds the game (extracted\), the downloaded toolchain and SDK (tools\),
+# the C++ generated from the game's code (recomp\generated\) and builds, none
+# of which may ever be committed or shared.
+/*
+
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/THIRD_PARTY.md
+
+# The launcher (its build output stays out).
+!/launcher/
+/launcher/out/
+
+# The port: sources only.
+!/recomp/
+/recomp/*
+!/recomp/CMakeLists.txt
+!/recomp/CMakePresets.json
+!/recomp/marsrover_manifest.toml
+!/recomp/src/
+!/recomp/third_party/
+
+# Build, packaging and test scripts.
+!/scripts/
+
+# Never, wherever they turn up.
+*.xex
+*.pe
+*.pdb
+*.obj
+*.exe
+__pycache__/
