@@ -11,6 +11,12 @@ with a **Kinect**, just like on the console, or with a **gamepad**.
 > (the Games on Demand package `58480836`). The C++ generated from the game's code is built on your
 > PC and is never shared.
 
+## Screenshots
+
+![Main menu](docs/screenshots/menu.png)
+
+![In-game settings window (F1)](docs/screenshots/settings.png)
+
 ## Download and play
 
 1. Go to **[Releases](../../releases/latest)** and download `MarsRoverLanding-PC-starter-<version>.zip`.

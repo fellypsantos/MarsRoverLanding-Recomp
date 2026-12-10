@@ -11,6 +11,11 @@
 !/LICENSE
 !/THIRD_PARTY.md
 
+# README screenshots.
+!/docs/
+/docs/*
+!/docs/screenshots/
+
 # The launcher (its build output stays out).
 !/launcher/
 /launcher/out/
