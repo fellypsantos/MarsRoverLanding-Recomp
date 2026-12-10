@@ -21,7 +21,7 @@ set(MARSROVER_HOST_SOURCES src/marsrover_hooks.cpp src/marsrover_ldi.cpp
     src/marsrover_quickstart.cpp src/marsrover_pad.cpp src/marsrover_menunav.cpp
     src/marsrover_kinect.cpp src/marsrover_depth.cpp src/marsrover_shutdown.cpp
     src/marsrover_settings.cpp src/marsrover_cutscene.cpp src/marsrover_stubs.cpp
-    src/marsrover_quietfs.cpp src/marsrover_fps.cpp)
+    src/marsrover_quietfs.cpp src/marsrover_fps.cpp src/marsrover_scriptdump.cpp)
 
 # LZX decoder from libmspack (LGPL 2.1), for the kernel LDI imports.
 add_library(marsrover_lzx STATIC third_party/libmspack/lzxd.c)

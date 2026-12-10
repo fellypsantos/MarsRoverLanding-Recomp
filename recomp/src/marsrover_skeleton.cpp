@@ -58,6 +58,7 @@
 #include <format>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -76,6 +77,7 @@
 #include "marsrover_kinect.h"
 #include "marsrover_menunav.h"
 #include "marsrover_options.h"
+#include "marsrover_scriptdump.h"
 
 namespace {
 
@@ -460,6 +462,15 @@ Pad ReadPad() {
     }
   }
   ApplyAutoLaunch(pad, touched || menu_nav);
+  // MARSROVER_HAND_SWEEP=1: in hands mode the right hand circles (4 s a turn),
+  // to test the menu cursor with a moving hand.
+  static const bool hand_sweep = std::getenv("MARSROVER_HAND_SWEEP") != nullptr;
+  if (hand_sweep && !g_body_mode) {
+    const float a = since * 2.0f * 3.14159265f / 4.0f;
+    pad.rx = 0.5f * std::cos(a);
+    pad.ry = 0.5f * std::sin(a);
+    pad.rb = true;
+  }
   if (menu_nav && !g_body_mode) {
     pad.rb = true;
   }
@@ -650,6 +661,24 @@ using Clock = std::chrono::steady_clock;
 const Clock::time_point g_start = Clock::now();
 std::atomic<u32> g_frame_number{0};
 std::atomic<u64> g_next_frame_us{0};
+
+// Diagnostics (>30 FPS with the Kinect): MARSROVER_TICK_TRACE=a,b logs every
+// skeleton call, joint read and cursor update between a and b seconds.
+bool TickTrace() {
+  static const auto window = [] {
+    char buf[32] = {};
+    double a = -1, b = -1;
+    if (GetEnvironmentVariableA("MARSROVER_TICK_TRACE", buf, sizeof(buf))) {
+      std::sscanf(buf, "%lf,%lf", &a, &b);
+    }
+    return std::pair<double, double>(a, b);
+  }();
+  if (window.first < 0) {
+    return false;
+  }
+  const double t = std::chrono::duration<double>(Clock::now() - g_start).count();
+  return t >= window.first && t <= window.second;
+}
 
 // ---------------------------------------------------------------------------
 // Phase 5: the real Kinect (marsrover_kinect.cpp). The PC runtime 1.8 uses the
@@ -979,6 +1008,81 @@ REX_HOOK_RAW(sub_82B90720) {
 // bytes are pre-filled with 0xAA to see whether the hand loop ran at all.
 REX_EXTERN(__imp__sub_82AE75F8);
 
+namespace {
+
+// Above 30 FPS (step 6.3, the user's Kinect test at 120 FPS): the skeleton
+// still comes 30 times a second, and the manager only moves a cursor when a
+// new one arrives, so the cursor stood still for 3 of every 4 frames and then
+// jumped. Here each cursor glides from where it was drawn to the game's newest
+// position over one skeleton period, every frame. That costs up to one period
+// (33 ms) of delay, so it only runs when frames are shorter than 25 ms. The
+// buttons read the same position, so hover follows what is drawn.
+// MARSROVER_CURSOR_SMOOTH=0 turns it off.
+void SmoothCursors(u8* base, u32 self, float dt) {
+  struct State {
+    bool valid = false;
+    float from_x = 0, from_y = 0;   // drawn when the newest position arrived
+    float to_x = 0, to_y = 0;       // the game's newest position
+    float shown_x = 0, shown_y = 0;
+    Clock::time_point since{};    // start of the glide
+    Clock::time_point arrived{};  // when the newest position arrived
+    float period = 1.0f / 30.0f;
+  };
+  static State st[2];
+  static const bool enabled = [] {
+    const char* v = std::getenv("MARSROVER_CURSOR_SMOOTH");
+    return !(v && v[0] == '0');
+  }();
+  auto f32_ref = [&](u32 a) -> be_f32& { return *rex::memory::GuestPtr<be_f32*>(base, a); };
+  auto i32_at = [&](u32 a) -> int32_t {
+    return static_cast<int32_t>(u32(*rex::memory::GuestPtr<be_u32*>(base, a)));
+  };
+  const auto now = Clock::now();
+  for (u32 c = 0; c < 2; ++c) {
+    State& s = st[c];
+    be_f32& px = f32_ref(self + 0x11C + 8 * c);
+    be_f32& py = f32_ref(self + 0x120 + 8 * c);
+    const float x = px, y = py;
+    if (!enabled || dt <= 0.0f || dt >= 0.025f || i32_at(self + 0xEC + 4 * c) < 0 || x < -50.0f) {
+      s.valid = false;
+      continue;
+    }
+    if (!s.valid) {
+      s = State{};
+      s.valid = true;
+      s.from_x = s.to_x = s.shown_x = x;
+      s.from_y = s.to_y = s.shown_y = y;
+      s.since = s.arrived = now;
+      continue;
+    }
+    // New data, unless it is what the game had or what was written here last
+    // frame (in case the manager keeps the field between skeletons).
+    const bool same_as_game = x == s.to_x && y == s.to_y;
+    const bool same_as_shown = x == s.shown_x && y == s.shown_y;
+    if (!same_as_game && !same_as_shown) {
+      const float gap = std::chrono::duration<float>(now - s.arrived).count();
+      s.arrived = now;
+      s.period = std::clamp(gap, 0.02f, 0.06f);
+      const float jump = std::hypot(x - s.shown_x, y - s.shown_y);
+      s.from_x = jump > 250.0f ? x : s.shown_x;  // a new hand: no glide across the screen
+      s.from_y = jump > 250.0f ? y : s.shown_y;
+      s.to_x = x;
+      s.to_y = y;
+      // The glide starts one frame back, so the cursor already moves now and
+      // lands as the next skeleton arrives (no still frame every period).
+      s.since = now - std::chrono::duration_cast<Clock::duration>(std::chrono::duration<float>(dt));
+    }
+    const float t =
+        std::clamp(std::chrono::duration<float>(now - s.since).count() / s.period, 0.0f, 1.0f);
+    s.shown_x = s.from_x + (s.to_x - s.from_x) * t;
+    s.shown_y = s.from_y + (s.to_y - s.from_y) * t;
+    px = s.shown_x;
+    py = s.shown_y;
+  }
+}
+
+}  // namespace
+
 REX_HOOK_RAW(sub_82AE75F8) {
   const u32 self = ctx.r3.u32;
   const float dt = static_cast<float>(ctx.f1.f64);
@@ -1012,7 +1116,14 @@ REX_HOOK_RAW(sub_82AE75F8) {
     }
     states += " |";
   }
+  SmoothCursors(base, self, dt);
   MenuNavPlaceCursor(base, self);
+  if (TickTrace()) {
+    REXLOG_CAT_INFO(::rex::log::cpu, "[tt] cursor dt {:.4f} active {} {} states{} pos ({:.1f}, {:.1f})",
+                    dt, static_cast<int32_t>(u32_at(self + 0xEC)),
+                    static_cast<int32_t>(u32_at(self + 0xF0)), states, f32_at(self + 0x11C),
+                    f32_at(self + 0x120));
+  }
   if (!log) {
     return;
   }
@@ -1058,6 +1169,12 @@ REX_HOOK_RAW(sub_82CCDA08) {
     return;
   }
   ctx.r3.u64 = FillFrame(rex::memory::GuestPtr<u8*>(base, frame));
+  if (TickTrace()) {
+    const u8* f = rex::memory::GuestPtr<u8*>(base, frame);
+    const be_f32* hip = reinterpret_cast<const be_f32*>(f + kSkeletonOffset + 0x20);
+    REXLOG_CAT_INFO(::rex::log::cpu, "[tt] skel hr {:#010x} hip ({:.3f}, {:.3f}, {:.3f})", ctx.r3.u32,
+                    float(hip[0]), float(hip[1]), float(hip[2]));
+  }
 }
 
 // Step 3.6: UGestureManager::execGetJointPosition(byte joint) -> vector. The
@@ -1065,6 +1182,7 @@ REX_HOOK_RAW(sub_82CCDA08) {
 // steer the capsule. The vector comes from the gesture manager's virtual
 // +0x128 (0x82B408A0). Logged every 60 calls: the joint and what the script got.
 REX_EXTERN(__imp__sub_82B3ACA0);
+
 
 REX_HOOK_RAW(sub_82B3ACA0) {
   u8* membase = base;
@@ -1080,6 +1198,27 @@ REX_HOOK_RAW(sub_82B3ACA0) {
   }
   __imp__sub_82B3ACA0(ctx, base);
   (joint == kHipCenter ? g_hip_reads : g_other_reads).fetch_add(1);
+  // Tests only: MARSROVER_AUTOPILOT=1 answers the entry phase's hip read with
+  // GameModeEntry.TargetPosition (+0x98), so a scripted run aligns perfectly
+  // and reaches the descent.
+  static const bool autopilot = std::getenv("MARSROVER_AUTOPILOT") != nullptr;
+  if (autopilot && stack && out && joint == kHipCenter) {
+    const u32 object = *rex::memory::GuestPtr<be_u32*>(membase, stack + 0x14);
+    if (MarsroverClassName(membase, object) == "GameModeEntry") {
+      std::memcpy(rex::memory::GuestPtr<u8*>(membase, out), rex::memory::GuestPtr<u8*>(membase, object + 0x98), 12);
+    }
+  }
+  if (stack && joint == kHipCenter && MarsroverScriptDumpEnabled()) {
+    static std::atomic<int> reads{0};
+    if (reads.fetch_add(1) == 200) {  // Well inside the entry phase.
+      MarsroverDumpScriptFrames(base, stack);
+    }
+  }
+  if (out && TickTrace()) {
+    const be_f32* v = rex::memory::GuestPtr<be_f32*>(membase, out);
+    REXLOG_CAT_INFO(::rex::log::cpu, "[tt] joint {} -> ({:.3f}, {:.3f}, {:.3f})",
+                    static_cast<int32_t>(joint), float(v[0]), float(v[1]), float(v[2]));
+  }
   static std::atomic<u32> calls{0};
   const u32 n = calls.fetch_add(1) + 1;
   if (out && MarsroverDebugLog() && (n <= 3 || n % 60 == 0)) {

@@ -1,4 +1,4 @@
-// marsrover - counting probes on script natives (step 3.6 diagnostics).
+﻿// marsrover - counting probes on script natives (step 3.6 diagnostics).
 //
 // Which natives the script calls in each phase, and with which constant
 // parameters. Every 5 s the log gets one "[probe]" line per native that ran,
@@ -26,6 +26,7 @@
 
 #include "marsrover_options.h"
 #include "marsrover_probe.h"
+#include "marsrover_scriptdump.h"
 
 namespace {
 
@@ -96,6 +97,14 @@ bool MarsroverDebugLog() {
 }
 
 void MarsroverProbeHit(unsigned index, const char* name, PPCContext& ctx, uint8_t* base) {
+  // UGestureManager::Tick runs from RovGameInfo.Tick: a way into the game
+  // mode objects for MARSROVER_SCRIPT_DUMP (once a second is plenty).
+  if (index == 28 && ctx.r4.u32 && MarsroverScriptDumpEnabled()) {
+    static std::atomic<u32> ticks{0};
+    if (ticks.fetch_add(1) % 8 == 0) {
+      MarsroverWatchGameMode(base, ctx.r4.u32);
+    }
+  }
   if (!Enabled() || index >= kMaxProbes) {
     return;
   }

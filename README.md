@@ -1,108 +1,159 @@
-# MarsRoverLanding-Recomp
+# Mars Rover Landing — PC Recomp
 
-*English below.*
-
-Port nativo para Windows do **Mars Rover Landing** (Xbox 360 + Kinect, 2012), feito por
-**recompilação estática** com o [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk): o código
-PowerPC do jogo é traduzido para C++ e compilado no seu PC. Joga-se com o **Kinect** ou com um
-**controle**, que move um esqueleto virtual.
-
-> **Projeto de um fã, não oficial**, sem ligação com a Microsoft, a NASA ou a Smoking Gun Interactive.
-> **Não contém nenhum arquivo do jogo.** Você precisa da sua própria cópia (o pacote Games on
-> Demand `58480836`). Como o C++ gerado vem do código do jogo, o build é feito no seu PC e nunca
-> é distribuído.
-
-## Como jogar
-
-1. Baixe o zip **starter** e extraia **tudo** numa pasta com permissão de escrita (ex.: `C:\Jogos\MarsRover`).
-2. Abra **`Mars Rover Launcher.exe`** e **escolha a sua cópia do jogo**: a pasta do pacote GOD
-   (`58480836\...`), o `.zip` dele, ou uma pasta já extraída com o `default.xex` (também dá para arrastar
-   para a janela).
-3. **Pronto, o resto é automático:** o launcher extrai e confere os 339 arquivos (SHA-256; qualquer
-   outra versão é recusada), baixa um **kit de compilação portátil** (~740 MB, só na primeira vez,
-   ~1,7 GB em disco) para a pasta `tools\` e compila o jogo (alguns minutos). O kit tem LLVM/Clang,
-   CMake, Ninja, as bibliotecas do Visual C++ e do Windows SDK (direto do catálogo da Microsoft) e o
-   ReXGlue SDK. **Nada é instalado no Windows**, não precisa de administrador nem do Visual Studio;
-   apagar a pasta remove tudo. Cada arquivo tem versão e SHA-256 fixos. Ao escolher o jogo, você aceita
-   a licença das Ferramentas de Build do Visual Studio, que cobre as bibliotecas da Microsoft.
-4. **JOGAR.** Antes, se quiser, ajuste as **configurações** no próprio launcher: tela cheia ou janela,
-   tamanho da janela, resolução interna, suavização, FPS (30 a 240), vsync, monitor, Kinect e controle.
-   São as mesmas da janela **F1** (ou **View + Start** no controle) dentro do jogo; as duas gravam o
-   mesmo `marsrover.toml`.
-
-Se o launcher for fechado no meio da preparação, ele continua sozinho na próxima vez que abrir.
-
-Kinect (opcional): com o Kinect for Windows, instale o [Kinect for Windows Runtime 1.8](https://www.microsoft.com/download/details.aspx?id=40277);
-com o Kinect do Xbox 360 (e adaptador), instale o [Kinect for Windows SDK 1.8](https://www.microsoft.com/download/details.aspx?id=40278),
-porque o runtime sozinho só aceita o sensor de Windows. Sem Kinect, joga-se com o controle.
-
-Atalho para jogar direto: `"Mars Rover Launcher.exe" --play`.
-
-## Requisitos
-
-Windows 10/11 64 bits, GPU com Direct3D 12 (ou Vulkan) e ~4 GB livres na pasta do jogo (jogo, kit
-e build).
-
-## Para desenvolvedores
-
-```
-recomp\     o port: hooks e reimplementações (src\), CMake; generated\ e out\ não são versionados
-launcher\   o launcher (C++, Win32 + Direct3D 11 + Dear ImGui, zstd); launcher\build.ps1
-scripts\    empacotamento do starter, listas fixas (jogo e kit), captura de testes
-```
-
-- Linha de comando do launcher: `--setup <caminho>` (o mesmo que escolher o jogo), `--import <caminho>`, `--accept-license`, `--install-tools`, `--build`,
-  `--quit-when-done`, `--play`.
-- `scripts\make_starter.ps1` gera o zip starter e recusa qualquer arquivo que pareça do jogo.
-- `launcher\src\game_files.inc` (nomes, tamanhos e SHA-256 da cópia suportada) sai de
-  `scripts\gen_game_files.py`; `launcher\src\toolchain.inc` (o kit) sai de `scripts\gen_toolchain.py`.
-- Compilar à mão com o kit: ponha `tools\toolchain\{llvm\bin,cmake\bin,ninja}` no `PATH`, aponte `INCLUDE` e
-  `LIB` para `tools\toolchain\{msvc,winsdk}` (veja `KitEnvironment` em `launcher\src\tasks.cpp`) e rode
-  `cd recomp; cmake --preset win-amd64 -DCMAKE_PREFIX_PATH=<pasta>/tools/rexglue-sdk/win-amd64 -DCMAKE_RC_COMPILER=llvm-rc -DCMAKE_MT=llvm-mt; cmake --build --preset win-amd64-release`.
-
-Licença: MIT (veja [LICENSE](LICENSE)); terceiros em [THIRD_PARTY.md](THIRD_PARTY.md).
-
----
-
-# MarsRoverLanding-Recomp (English)
+*Português: [README.pt-BR.md](README.pt-BR.md)*
 
 A native Windows port of **Mars Rover Landing** (Xbox 360 + Kinect, 2012), made by **static
-recompilation** with the [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk): the game's PowerPC
-code is translated to C++ and compiled on your PC. Play with a **Kinect** or a **gamepad**, which
-drives a virtual skeleton.
+recompilation**: the game's PowerPC code is translated to C++ and compiled on your own PC. Play it
+with a **Kinect**, just like on the console, or with a **gamepad**.
 
 > **Unofficial project by a fan**, not affiliated with Microsoft, NASA or Smoking Gun Interactive.
-> **It contains no game files.** You need your own copy (the Games on Demand package `58480836`).
-> The generated C++ comes from the game's code, so the build happens on your PC and is never shared.
+> **This repository and its releases contain no game files.** You need your own copy of the game
+> (the Games on Demand package `58480836`). The C++ generated from the game's code is built on your
+> PC and is never shared.
 
-## How to play
+## Download and play
 
-1. Download the **starter** zip and extract **all of it** to a writable folder (e.g. `C:\Games\MarsRover`).
-2. Open **`Mars Rover Launcher.exe`** and **pick your copy of the game**: the GOD package folder
-   (`58480836\...`), its `.zip`, or an extracted folder holding `default.xex` (or drop it on the window).
-3. **That's it, the rest is automatic:** the launcher extracts and checks the 339 files (SHA-256; any
-   other release is refused), downloads a **portable build kit** (~740 MB, the first time only, ~1.7 GB
-   on disk) into `tools\` and builds the game (a few minutes). The kit holds LLVM/Clang, CMake, Ninja,
-   the Visual C++ and Windows SDK libraries (straight from Microsoft's catalog) and the ReXGlue SDK.
-   **Nothing is installed in Windows**, no admin rights and no Visual Studio needed; deleting the folder
-   removes everything. Every file has a pinned version and SHA-256. Picking the game accepts the Visual
-   Studio Build Tools license, which covers Microsoft's libraries.
-4. **PLAY.** Before that, if you like, set the **settings** in the launcher itself: fullscreen or window,
-   window size, render resolution, anti-aliasing, FPS (30 to 240), vsync, monitor, Kinect and pad. They
-   are the same as the **F1** window (or **View + Start** on the pad) in game; both write the same
-   `marsrover.toml`.
+1. Go to **[Releases](../../releases/latest)** and download `MarsRoverLanding-PC-starter-<version>.zip`.
+2. Extract **all of it** to a folder you can write to (e.g. `C:\Games\MarsRover`).
+3. Open **`Mars Rover Launcher.exe`** and **pick your copy of the game**: the GOD package folder
+   (`58480836\...`), its `.zip`, or an extracted folder with `default.xex`. You can also drop it on the
+   window.
+4. Wait. The launcher does the rest by itself:
+   - it extracts the game and checks its 339 files by SHA-256 (other releases are refused);
+   - the first time only, it downloads a **portable build kit** (~740 MB, ~1.7 GB on disk) into `tools\`:
+     LLVM/Clang, CMake, Ninja, the Visual C++ and Windows SDK libraries (straight from Microsoft's
+     catalog) and the ReXGlue SDK, all pinned by version and SHA-256;
+   - it builds the game (a few minutes).
 
-If the launcher is closed during the setup, it resumes by itself the next time it opens.
-
-Kinect (optional): with a Kinect for Windows, install the [Kinect for Windows Runtime 1.8](https://www.microsoft.com/download/details.aspx?id=40277);
-with an Xbox 360 Kinect (and adapter), install the [Kinect for Windows SDK 1.8](https://www.microsoft.com/download/details.aspx?id=40278),
-because the runtime alone only accepts the Windows sensor. Without a Kinect, play with a pad.
+   **Nothing is installed in Windows.** You need no admin rights and no Visual Studio, and deleting
+   the folder removes everything. Picking the game accepts the Visual Studio Build Tools license, which
+   covers Microsoft's libraries. If you close the launcher mid-setup, it resumes the next time.
+5. Press **PLAY**. Settings (window or fullscreen, resolution, FPS, Kinect, pad and more) are in the
+   launcher and in game (**F1**, or **View + Start** on the pad).
 
 Shortcut that starts the game at once: `"Mars Rover Launcher.exe" --play`.
 
-## Requirements
+### Requirements
 
-Windows 10/11 64-bit, a Direct3D 12 (or Vulkan) GPU and ~4 GB free in the game folder (game, kit and
-build).
+- Windows 10/11, 64-bit.
+- A GPU with Direct3D 12 (or Vulkan).
+- About 4 GB free in the game folder (game, build kit and build).
+- **Kinect (optional):** with a *Kinect for Windows* sensor, install the
+  [Kinect for Windows Runtime 1.8](https://www.microsoft.com/download/details.aspx?id=40277). With an
+  *Xbox 360 Kinect* (plus its USB/power adapter), install the
+  [Kinect for Windows SDK 1.8](https://www.microsoft.com/download/details.aspx?id=40278): the runtime
+  alone only accepts the Windows sensor. Without a Kinect, play with a gamepad.
 
-License: MIT (see [LICENSE](LICENSE)); third-party software in [THIRD_PARTY.md](THIRD_PARTY.md).
+## Controls
+
+**Kinect:** as on the Xbox. Your body is the controller.
+
+**Gamepad** (it drives a virtual skeleton):
+
+| Input | Action |
+|---|---|
+| D-pad / A / B | Move between menu buttons / confirm / back |
+| Left or right stick | Raise that hand and move it (menu cursor, pyro targets, engines) |
+| LB / RB | Raise that hand without moving the stick |
+| View (Back) | Body mode on/off: the left stick moves your whole body, the right stick leans, RT crouches (it switches by itself in each phase) |
+| A during the opening cinematic | Skip it |
+| F1, or View + Start | Settings window |
+
+## Tips for playing with the Kinect
+
+- **Room:** stand about 1.5–2.5 m from the sensor with nothing between you and it. Make sure you
+  have room to step left, right, forward and back.
+- **Sensor height:** anywhere from about 0.7 m to 1.5 m works (a desk or a cabinet), facing you.
+- **Automatic tilt:** when you step in, the motor frames you once. After that it only moves if your
+  head or hips are about to leave the picture, so walking during the entry phase does not
+  re-tilt the sensor. You can turn it off or tilt by hand in the Kinect tab (F1).
+- **Only one program can use the sensor.** Close the Kinect Studio / Developer Toolkit samples
+  before playing.
+- **The phases:**
+  - *Atmospheric entry:* steer the capsule with your body. Step left or right to move it sideways,
+    step toward the sensor to climb and away from it to sink.
+  - *Parachute, heat shield and rover separation:* an energy pulse travels to each corner square.
+    Point that arm at the square when the pulse gets inside it. Too soon shows **Early**, too late
+    shows **Late**, and missing it burns a fuse.
+  - *Powered descent and landing:* raise one arm to fire that side's engine, raise both to brake.
+- **Frame rate:** 30 FPS is the original. 60–240 FPS work in every phase. The Kinect still sends 30
+  skeletons a second, and the menu cursor glides between them.
+
+### Known issues
+
+- One player reported that the last pyro round (rover separation) felt much faster at 240 FPS. The
+  game's own timers measured the same at 30 and 240 FPS, but if it happens to you, play that part at
+  30 FPS (F1 → Graphics → Frame rate).
+
+## Features
+
+- The whole game playable from start to finish: menus, entry, parachute, heat shield, separation,
+  powered descent and landing.
+- **Real Kinect** through the PC runtime (`Kinect10.dll`, loaded at run time), with the depth image
+  in the HUD's player box and the tilt motor.
+- **Gamepad play**: a virtual skeleton driven by the sticks, an automatic body/hands mode per phase,
+  and D-pad + A/B menus.
+- Skip the opening cinematic (A, or a setting).
+- **Settings window** (F1) and launcher settings: fullscreen or window (Alt+Enter), window size,
+  internal resolution up to 3x, FXAA, anisotropic filtering, letterbox, **30/60/120/144/240 FPS**,
+  vsync, monitor, Portuguese or English, Kinect and pad options.
+- Clean shutdown and a quiet log.
+- **Launcher** with a portable build kit: you pick the game once, then just press PLAY.
+
+## How it was made
+
+The game was never ported. Its `default.xex` is translated to C++ by the
+[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) and runs on ReXGlue's Xbox 360 runtime. The
+port itself (`recomp\src\`) is the set of hooks and reimplementations that make a Kinect game work
+on a PC. These were found by reverse engineering the recompiled code and the game's UnrealScript
+(UE3):
+
+- **Kinect services:** the console NUI system (`PsCamDeviceRequest`, `XamNui*`, camera streams, the
+  tilt motor, identity) is answered by the port. The game's content packages (STFS, LZX) are
+  mounted for its NUI initialisation.
+- **Skeleton:** `NuiSkeletonGetNextFrame` is replaced. Each frame comes from the real Kinect (the
+  PC SDK uses the same skeleton space and joints as the console, so only byte order and stride
+  differ) or from the gamepad's virtual skeleton. The hand processor, which wants camera images,
+  is fed the skeleton's hands, so the menu cursor works.
+- **Phases:** probes on the script natives showed how each phase reads the player. The entry
+  phase reads `GetJointPosition(HIP_CENTER)`, the pyro rounds read the hands' angles, and the
+  descent reads the hands' heights. This drives the automatic body/hands mode.
+- **Depth image:** the Kinect's depth frames are written into the game's own depth ring, so the
+  HUD shows the real player.
+- **Motor:** `XamNuiCameraElevation*` maps to the PC SDK, plus an automatic tilt, because the
+  console's framing logic never runs on PC.
+- **Menus by D-pad:** the game's Kinect hover buttons (`UFlintNuiButtonManager`) are driven
+  directly.
+- **More than 30 FPS:** the game paced its flips on 60 Hz vblanks (interval 2), and UE3 had its own
+  62 FPS limiter. Both are rewritten; UE3's variable time step keeps the game speed right.
+- **Shutdown:** the game and render threads are parked and the GPU ring is drained before exit.
+
+The full notes live with the source comments.
+
+## For developers
+
+```
+recomp\     the port: hooks and reimplementations (src\), CMake; generated\ and out\ are never committed
+launcher\   the launcher (C++, Win32 + Direct3D 11 + Dear ImGui, zstd); launcher\build.ps1
+scripts\    starter packaging, pinned lists (game and kit), test capture
+```
+
+- Launcher command line: `--setup <path>` (same as picking the game), `--import <path>`,
+  `--accept-license`, `--install-tools`, `--build`, `--quit-when-done`, `--play`.
+- `scripts\make_starter.ps1` builds the starter zip and refuses anything that looks like game data.
+- `launcher\src\game_files.inc` (names, sizes and SHA-256 of the supported copy) comes from
+  `scripts\gen_game_files.py`. `launcher\src\toolchain.inc` (the kit) comes from
+  `scripts\gen_toolchain.py`.
+- To build by hand with the kit:
+  1. Put `tools\toolchain\{llvm\bin,cmake\bin,ninja}` on `PATH`.
+  2. Point `INCLUDE` and `LIB` at `tools\toolchain\{msvc,winsdk}` (see `KitEnvironment` in
+     `launcher\src\tasks.cpp`).
+  3. Run `cd recomp; cmake --preset win-amd64 -DCMAKE_PREFIX_PATH=<folder>/tools/rexglue-sdk/win-amd64 -DCMAKE_RC_COMPILER=llvm-rc -DCMAKE_MT=llvm-mt; cmake --build --preset win-amd64-release`.
+- Diagnostics (environment variables, read by the game): `MARSROVER_DEBUG_LOG=1` (every
+  diagnostic), `MARSROVER_FPS_LOG=1`, `MARSROVER_TICK_TRACE=a,b`, `MARSROVER_SCRIPT_DUMP=1` (the
+  UnrealScript bytecode of the phases, plus their timers against the wall clock).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party software is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+Mars Rover Landing and its content belong to their owners. None of it is included here.

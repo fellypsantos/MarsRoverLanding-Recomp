@@ -26,7 +26,7 @@ function Copy-Tree([string]$rel, [string[]]$exclude = @()) {
 }
 
 Copy-Item (Join-Path $root 'Mars Rover Launcher.exe') $Dest
-foreach ($f in 'README.md', 'LICENSE', 'THIRD_PARTY.md') {
+foreach ($f in 'README.md', 'README.pt-BR.md', 'LICENSE', 'THIRD_PARTY.md') {
   if (Test-Path (Join-Path $root $f)) { Copy-Item (Join-Path $root $f) $Dest }
 }
 New-Item -ItemType Directory -Force (Join-Path $Dest 'recomp') | Out-Null

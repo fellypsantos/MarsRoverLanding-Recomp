@@ -1,4 +1,4 @@
-// marsrover - real Kinect through Kinect10.dll (see marsrover_kinect.h).
+﻿// marsrover - real Kinect through Kinect10.dll (see marsrover_kinect.h).
 //
 // Environment:
 //   MARSROVER_KINECT=0          never touch the sensor (gamepad skeleton only)
@@ -185,8 +185,10 @@ constexpr float kBodyEstimate = 1.85f;   // top of the head to the floor, when t
 constexpr int kTiltThresholdDeg = 3;
 constexpr int64_t kSteadyMs = 1500;
 constexpr int64_t kTiltIntervalMs = 4000;
+constexpr int64_t kForgetMs = 3000;      // nobody tracked this long: the next player is centred again
 
 struct AutoTiltState {
+  bool framed = false;        // step 6.3: the player was centred once; now only keep them in view
   int candidate = 1000;
   int64_t since_ms = 0;
   int64_t last_move_ms = -100000;
@@ -244,6 +246,9 @@ void AutoTilt(const SkeletonFrame& f, AutoTiltState& st) {
   }
   if (!s) {
     st.candidate = 1000;
+    if (now - st.last_seen_ms > kForgetMs) {
+      st.framed = false;  // The player left: centre the next one again.
+    }
     SearchTilt(f, st, now);
     return;
   }
@@ -254,7 +259,7 @@ void AutoTilt(const SkeletonFrame& f, AutoTiltState& st) {
   const float a = current * kPi / 180.0f;
   auto level_y = [&](const Vec4& v) { return v.y * std::cos(a) + v.z * std::sin(a); };
   auto level_z = [&](const Vec4& v) { return v.z * std::cos(a) - v.y * std::sin(a); };
-  constexpr uint32_t kHead = 3, kAnkleL = 14, kFootL = 15, kAnkleR = 18, kFootR = 19;
+  constexpr uint32_t kHipCenter = 0, kHead = 3, kAnkleL = 14, kFootL = 15, kAnkleR = 18, kFootR = 19;
   constexpr uint32_t kClippedBottom = 0x8, kClippedTop = 0x4;
   const Vec4& head = s->SkeletonPositions[kHead];
   const float dist = level_z(head);
@@ -290,7 +295,29 @@ void AutoTilt(const SkeletonFrame& f, AutoTiltState& st) {
   }
   int target = static_cast<int>(std::lround(target_f));
   target = target < -27 ? -27 : target > 27 ? 27 : target;
+  // Step 6.3: every move blinds the tracker for about a second, and the game
+  // pauses when it loses the skeleton. So the player is centred once; after
+  // that the motor only moves when the head joint reaches the top edge or the
+  // hip comes near the bottom edge, not
+  // because the player stepped forward or back (the entry phase is played
+  // that way, log 137).
+  const char* why = "centre";
+  if (st.framed) {
+    const float head_deg = std::atan2(level_y(head), dist) * deg - current;  // the joint itself
+    const Vec4& hip = s->SkeletonPositions[kHipCenter];
+    const float hip_deg = std::atan2(level_y(hip), level_z(hip)) * deg - current;
+    const bool head_out = head_deg > kHalfFovDeg - 0.5f ||
+                          ((s->dwQualityFlags & kClippedTop) &&
+                           s->eSkeletonPositionTrackingState[kHead] != kTracked);
+    const bool hip_out = hip_deg < -(kHalfFovDeg - 3.0f);
+    if (!head_out && !hip_out) {
+      st.candidate = 1000;
+      return;
+    }
+    why = head_out ? "head leaving the view" : "hip leaving the view";
+  }
   if (std::abs(target - current) < kTiltThresholdDeg) {
+    st.framed = true;
     st.candidate = 1000;
     return;
   }
@@ -303,10 +330,11 @@ void AutoTilt(const SkeletonFrame& f, AutoTiltState& st) {
     return;
   }
   // Heights are relative to the sensor (level), so -bottom is the sensor's height.
-  Log("[kinect] auto tilt: top of head %+.2f m, bottom %+.2f m (%s), distance %.2f m: %d -> %d degrees",
-      top, bottom, how, dist, current, target);
+  Log("[kinect] auto tilt (%s): top of head %+.2f m, bottom %+.2f m (%s), distance %.2f m: %d -> %d degrees",
+      why, top, bottom, how, dist, current, target);
   st.last_move_ms = now;
   st.candidate = 1000;
+  st.framed = true;
   RequestElevation(target);
 }
 
