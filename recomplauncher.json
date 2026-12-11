@@ -1,0 +1,267 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Mars Rover Landing",
+  "repo": "fellypsantos/MarsRoverLanding-Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of Mars Rover Landing for Xbox 360: the Games on Demand package 58480836 (its folder, its header file or a .zip of it), or an extracted folder with default.xex.",
+      "help": "Only the Games on Demand release (58480836) is supported. The setup checks its 339 files by SHA-256.",
+      "formats": [{ "type": "folder" }, { "type": "file" }],
+      "check": { "ids": ["58480836"] }
+    }
+  ],
+  "start": { "program": ["Mars Rover Launcher.exe"], "args": ["--play", "--wait"] },
+  "prepare": {
+    "program": ["Mars Rover Launcher.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Builds the game from your copy. The first time, it downloads a portable build kit (about 740 MB); nothing is installed in Windows.",
+    "done": ["{install}/recomp/out/build/win-amd64/Release/marsrover.exe"],
+    "keeps_copy": true,
+    "options": [
+      {
+        "id": "vs_build_tools",
+        "label": "Microsoft Visual Studio Build Tools",
+        "note": "The build kit downloads the Visual C++ and Windows SDK libraries from Microsoft, into the game's folder.",
+        "required": true,
+        "args": ["--accept-license"],
+        "license": { "name": "Microsoft Visual Studio Build Tools license terms", "url": "https://go.microsoft.com/fwlink/?LinkId=2327714" }
+      }
+    ]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{install}/recomp/out/build/win-amd64/Release/marsrover.toml" }]
+    }
+  ],
+  "saves": [
+    "{install}/recomp/out/build/win-amd64/Release/user/58480836",
+    "{install}/recomp/out/build/win-amd64/Release/user/achievements",
+    "{install}/recomp/out/build/win-amd64/Release/marsrover.toml"
+  ],
+  "folders": {
+    "game": [{ "path": "{install}/extracted" }],
+    "logs": [{ "path": "{install}/recomp/out/build/win-amd64/Release/logs" }],
+    "user": [{ "path": "{install}/recomp/out/build/win-amd64/Release/user" }]
+  },
+  "settings": [
+    {
+      "id": "display", "label": "Display", "group": "Graphics",
+      "help": "In game, Alt+Enter switches between the two.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "ui/fullscreen": "true" } },
+        { "label": "Window", "set": { "ui/fullscreen": "false" } }
+      ],
+      "defaults": { "ui/fullscreen": "true" }
+    },
+    {
+      "id": "window_size", "label": "Window size", "group": "Graphics",
+      "help": "The size of the game's window in Window mode.",
+      "choices": [
+        { "label": "Game's own (1280 x 720)", "set": { "ui/window_width": "0", "ui/window_height": "0" } },
+        { "label": "1280 x 720", "set": { "ui/window_width": "1280", "ui/window_height": "720" } },
+        { "label": "1600 x 900", "set": { "ui/window_width": "1600", "ui/window_height": "900" } },
+        { "label": "1920 x 1080", "set": { "ui/window_width": "1920", "ui/window_height": "1080" } },
+        { "label": "2560 x 1440", "set": { "ui/window_width": "2560", "ui/window_height": "1440" } },
+        { "label": "3840 x 2160", "set": { "ui/window_width": "3840", "ui/window_height": "2160" } }
+      ],
+      "defaults": { "ui/window_width": "0", "ui/window_height": "0", "ui/fullscreen": "true" },
+      "when": { "ui/fullscreen": "false" }
+    },
+    {
+      "id": "resolution", "label": "Render resolution", "group": "Graphics",
+      "help": "What the game draws at. 720p is the console's own; higher needs a faster graphics card.",
+      "choices": [
+        { "label": "720p (original)", "set": { "gpu/resolution_scale_x": "1", "gpu/resolution_scale_y": "1" } },
+        { "label": "1440p", "set": { "gpu/resolution_scale_x": "2", "gpu/resolution_scale_y": "2" } },
+        { "label": "2160p (4K)", "set": { "gpu/resolution_scale_x": "3", "gpu/resolution_scale_y": "3" } }
+      ],
+      "defaults": { "gpu/resolution_scale_x": "1", "gpu/resolution_scale_y": "1" }
+    },
+    {
+      "id": "antialiasing", "label": "Anti-aliasing", "group": "Graphics",
+      "help": "FXAA smooths jagged edges at almost no cost.",
+      "choices": [
+        { "label": "None", "set": { "gpu.xenos/swap_post_effect": "'none'" } },
+        { "label": "FXAA", "set": { "gpu.xenos/swap_post_effect": "'fxaa'" } },
+        { "label": "FXAA strong", "set": { "gpu.xenos/swap_post_effect": "'fxaa_extreme'" } }
+      ],
+      "defaults": { "gpu.xenos/swap_post_effect": "'none'" }
+    },
+    {
+      "id": "anisotropic", "label": "Texture filtering", "group": "Graphics",
+      "help": "Keeps the ground sharp at shallow angles.",
+      "choices": [
+        { "label": "Game's own", "set": { "gpu/anisotropic_override": "-1" } },
+        { "label": "Off", "set": { "gpu/anisotropic_override": "0" } },
+        { "label": "2x", "set": { "gpu/anisotropic_override": "2" } },
+        { "label": "4x", "set": { "gpu/anisotropic_override": "3" } },
+        { "label": "8x", "set": { "gpu/anisotropic_override": "4" } },
+        { "label": "16x", "set": { "gpu/anisotropic_override": "5" } }
+      ],
+      "defaults": { "gpu/anisotropic_override": "3" }
+    },
+    {
+      "id": "fps", "label": "Frame rate", "group": "Graphics",
+      "help": "30 is the original. 60 to 240 work in every phase; the game's speed stays the same. With V-Sync on, the most is your monitor's refresh rate.",
+      "choices": [
+        { "label": "30 (original)", "set": { "marsrover/fps": "30" } },
+        { "label": "60", "set": { "marsrover/fps": "60" } },
+        { "label": "120", "set": { "marsrover/fps": "120" } },
+        { "label": "144", "set": { "marsrover/fps": "144" } },
+        { "label": "240", "set": { "marsrover/fps": "240" } }
+      ],
+      "defaults": { "marsrover/fps": "30" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Graphics",
+      "help": "Off may tear; the game still holds the frame rate itself.",
+      "choices": [
+        { "label": "On", "set": { "gpu/vsync": "true" } },
+        { "label": "Off", "set": { "gpu/vsync": "false" } }
+      ],
+      "defaults": { "gpu/vsync": "true" }
+    },
+    {
+      "id": "letterbox", "label": "Keep 16:9", "group": "Graphics",
+      "help": "Black bars keep the picture's shape on screens that aren't 16:9.",
+      "choices": [
+        { "label": "On", "set": { "gpu.xenos/present_letterbox": "true" } },
+        { "label": "Off", "set": { "gpu.xenos/present_letterbox": "false" } }
+      ],
+      "defaults": { "gpu.xenos/present_letterbox": "true" }
+    },
+    {
+      "id": "skip_intro", "label": "Skip the opening cinematic", "group": "Start",
+      "help": "The capsule reaching Mars. A on the pad skips it too.",
+      "choices": [
+        { "label": "Off", "set": { "marsrover/skip_intro": "false" } },
+        { "label": "On", "set": { "marsrover/skip_intro": "true" } }
+      ],
+      "defaults": { "marsrover/skip_intro": "false" }
+    },
+    {
+      "id": "quick_start", "label": "Quick start", "group": "Start",
+      "help": "Skips the startup movies and goes straight to the mission.",
+      "choices": [
+        { "label": "Off", "set": { "marsrover/quick_start": "false" } },
+        { "label": "On", "set": { "marsrover/quick_start": "true" } }
+      ],
+      "defaults": { "marsrover/quick_start": "false" }
+    },
+    {
+      "id": "monitor", "label": "Monitor", "group": "Start",
+      "help": "The screen the game opens on. One that isn't connected opens on the main screen.",
+      "choices": [
+        { "label": "Automatic", "set": { "marsrover/monitor": "0" } },
+        { "label": "1", "set": { "marsrover/monitor": "1" } },
+        { "label": "2", "set": { "marsrover/monitor": "2" } },
+        { "label": "3", "set": { "marsrover/monitor": "3" } },
+        { "label": "4", "set": { "marsrover/monitor": "4" } }
+      ],
+      "defaults": { "marsrover/monitor": "2" }
+    },
+    {
+      "id": "language", "label": "Settings language", "group": "Start",
+      "help": "The language of the game's settings window (F1).",
+      "choices": [
+        { "label": "Automatic", "set": { "marsrover/language": "'auto'" } },
+        { "label": "English", "set": { "marsrover/language": "'en'" } },
+        { "label": "Português", "set": { "marsrover/language": "'pt'" } }
+      ],
+      "defaults": { "marsrover/language": "'auto'" }
+    },
+    {
+      "id": "kinect", "label": "Use the Kinect", "group": "Kinect",
+      "help": "Needs the Kinect for Windows Runtime 1.8 (or SDK 1.8 for an Xbox 360 Kinect). Off: gamepad only.",
+      "choices": [
+        { "label": "On", "set": { "marsrover/kinect": "true" } },
+        { "label": "Off", "set": { "marsrover/kinect": "false" } }
+      ],
+      "defaults": { "marsrover/kinect": "true" }
+    },
+    {
+      "id": "kinect_smooth", "label": "Smooth the movements", "group": "Kinect",
+      "choices": [
+        { "label": "On", "set": { "marsrover/kinect_smooth": "true" } },
+        { "label": "Off", "set": { "marsrover/kinect_smooth": "false" } }
+      ],
+      "defaults": { "marsrover/kinect_smooth": "true" }
+    },
+    {
+      "id": "kinect_depth", "label": "Player image in the HUD", "group": "Kinect",
+      "help": "The depth image in the \"User\" frame, as on the console.",
+      "choices": [
+        { "label": "On", "set": { "marsrover/kinect_depth": "true" } },
+        { "label": "Off", "set": { "marsrover/kinect_depth": "false" } }
+      ],
+      "defaults": { "marsrover/kinect_depth": "true" }
+    },
+    {
+      "id": "kinect_tilt", "label": "Tilt motor", "group": "Kinect",
+      "choices": [
+        { "label": "On", "set": { "marsrover/kinect_tilt": "true" } },
+        { "label": "Off", "set": { "marsrover/kinect_tilt": "false" } }
+      ],
+      "defaults": { "marsrover/kinect_tilt": "true" }
+    },
+    {
+      "id": "kinect_autotilt", "label": "Automatic tilt", "group": "Kinect",
+      "help": "Frames you when you step in, then only moves if you're about to leave the picture.",
+      "choices": [
+        { "label": "On", "set": { "marsrover/kinect_autotilt": "true" } },
+        { "label": "Off", "set": { "marsrover/kinect_autotilt": "false" } }
+      ],
+      "defaults": { "marsrover/kinect_autotilt": "true" },
+      "when": { "marsrover/kinect_tilt": "true" }
+    },
+    {
+      "id": "menu_dpad", "label": "Menus by D-pad", "group": "Gamepad",
+      "help": "The D-pad moves between buttons, A confirms, B goes back.",
+      "choices": [
+        { "label": "On", "set": { "marsrover/menu_dpad": "true" } },
+        { "label": "Off", "set": { "marsrover/menu_dpad": "false" } }
+      ],
+      "defaults": { "marsrover/menu_dpad": "true" }
+    },
+    {
+      "id": "auto_mode", "label": "Automatic hands/body mode", "group": "Gamepad",
+      "help": "Switches the virtual skeleton between hands and body at each phase. View (Back) switches by hand.",
+      "choices": [
+        { "label": "On", "set": { "marsrover/auto_mode": "true" } },
+        { "label": "Off", "set": { "marsrover/auto_mode": "false" } }
+      ],
+      "defaults": { "marsrover/auto_mode": "true" }
+    },
+    {
+      "id": "stick_curve", "label": "Stick curve (cursor)", "group": "Gamepad",
+      "help": "How the stick moves the hand cursor. 1 is linear; higher is finer near the center.",
+      "slider": { "key": "marsrover/stick_curve", "min": 1, "max": 4, "step": 0.25, "format": "%.2f" },
+      "defaults": { "marsrover/stick_curve": "2.00" }
+    },
+    {
+      "id": "background_input", "label": "Read the pad in the background", "group": "Gamepad",
+      "help": "Reads the gamepad while the game's window isn't in front.",
+      "choices": [
+        { "label": "Off", "set": { "marsrover/background_input": "false" } },
+        { "label": "On", "set": { "marsrover/background_input": "true" } }
+      ],
+      "defaults": { "marsrover/background_input": "false" },
+      "advanced": true
+    }
+  ],
+  "actions": [
+    { "id": "logs", "label": "Game logs", "help": "The game's logs, to send with a bug report.", "open": "logs" },
+    { "id": "shader_cache", "label": "Shader cache", "help": "Shaders the game has built. Clearing only helps if graphics look wrong after an update.", "clear": "user/cache" }
+  ],
+  "looks": {
+    "allowed": false,
+    "reason": "The game is started by its own launcher from a build folder, so a look can't reach it."
+  },
+  "system": {
+    "windows": { "version": "10" }
+  }
+}
