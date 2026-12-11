@@ -3,6 +3,10 @@
 // Command line:
 //   --play   start the built game at once, without the window (for shortcuts);
 //            falls back to the window when the game is not built yet.
+//   --wait   with --play: stay until the game closes and exit with its code
+//            (RecompLauncher follows the game through the launcher).
+//   --prepare [--game=<copy>]  the whole setup with no window (RecompLauncher's
+//            setup step, prepare.cpp).
 
 #include "launcher.h"
 
@@ -645,7 +649,14 @@ void LoadFonts() {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+  int argc = 0;
+  wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+  const bool prepare = std::any_of(argv + 1, argv + argc, [](const wchar_t* a) { return std::wstring(a) == L"--prepare"; });
   if (!InitPaths()) {
+    if (prepare) {  // no window in the setup step
+      ConsoleWrite("recomp\\CMakeLists.txt not found next to the launcher. Reinstall the game.");
+      return 1;
+    }
     MessageBoxW(nullptr,
                 L"recomp\\CMakeLists.txt não encontrado ao lado do launcher. Extraia o zip inteiro e abra o "
                 L"launcher de dentro da pasta.\n\nrecomp\\CMakeLists.txt not found next to the launcher. Extract "
@@ -656,12 +667,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
   std::string lang = IniGet("language");
   g_pt = lang.empty() ? PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_PORTUGUESE : lang == "pt";
 
-  int argc = 0;
-  wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-  bool play = false;
+  bool play = false, wait = false, accept_license = false;
+  fs::path game;
   for (int i = 1; i < argc; ++i) {
     std::wstring a = argv[i];
     if (a == L"--play") play = true;
+    else if (a == L"--wait") wait = true;
+    else if (a == L"--prepare") continue;
+    else if (a.rfind(L"--game=", 0) == 0) game = a.substr(7);
+    else if (a == L"--game" && i + 1 < argc) game = argv[++i];
     else if (a == L"--game-setting" && i + 1 < argc) {
       SetGameSettingArg(Narrow(argv[++i]));
     } else if (a == L"--setup" && i + 1 < argc) {
@@ -671,6 +685,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
       fs::path p = argv[++i];
       g_queue.push_back([p] { StartImport(p); });
     } else if (a == L"--accept-license") {
+      accept_license = true;
       IniSet("msvc_license_accepted", "1");
     } else if (a == L"--install-tools")
       g_queue.push_back([] { StartTask(L("Instalando as ferramentas", "Installing the tools"), [] { TaskInstallTools(); }); });
@@ -680,10 +695,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
       g_quit_when_done = true;
   }
   LocalFree(argv);
+  if (prepare) ExitProcess(RunPrepare(game, accept_license));
   g_auto_done = !g_queue.empty();  // command-line steps: no automatic resume
   if (play) {
     std::string err;
-    if (LaunchGame(err)) return 0;
+    int code = 0;
+    if (LaunchGame(err, wait ? &code : nullptr)) return code;
   }
 
   InitJob();

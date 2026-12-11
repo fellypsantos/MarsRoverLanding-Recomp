@@ -22,7 +22,7 @@ target_compile_definitions(launcher_zstd PRIVATE ZSTD_DISABLE_ASM)
 
 set(IMGUI_DIR third_party/imgui)
 add_executable(marsrover_launcher WIN32
-  src/main.cpp src/tasks.cpp src/util.cpp src/archive.cpp src/gamesettings.cpp src/launcher.rc src/launcher.manifest
+  src/main.cpp src/tasks.cpp src/prepare.cpp src/util.cpp src/archive.cpp src/gamesettings.cpp src/launcher.rc src/launcher.manifest
   ${IMGUI_DIR}/imgui.cpp ${IMGUI_DIR}/imgui_draw.cpp ${IMGUI_DIR}/imgui_tables.cpp
   ${IMGUI_DIR}/imgui_widgets.cpp
   ${IMGUI_DIR}/backends/imgui_impl_win32.cpp ${IMGUI_DIR}/backends/imgui_impl_dx11.cpp)

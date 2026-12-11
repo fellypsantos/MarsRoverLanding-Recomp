@@ -129,7 +129,15 @@ extern std::atomic<bool> g_play_started;  // TaskBuildAndPlay started the game
 // gamesettings.cpp: the game's marsrover.toml, edited before playing.
 void DrawGameSettings(bool kinect_runtime);
 bool SetGameSettingArg(const std::string& arg);  // "table.key=value"
-bool LaunchGame(std::string& error);
+// wait_exit: wait for the game to close and give its exit code (--play --wait).
+bool LaunchGame(std::string& error, int* wait_exit = nullptr);
+
+// prepare.cpp: RecompLauncher's setup step (--prepare): the whole setup with
+// no window, "progress <0..1> <text>" lines and the log on stdout.
+int RunPrepare(const fs::path& game, bool accept_license);
+void ConsoleWrite(const std::string& line);  // one line to stdout (UTF-8)
+extern std::atomic<bool> g_console;          // Log() also writes to stdout
+extern std::atomic<bool> g_input_rejected;   // the picked copy was refused
 
 // Settings (launcher.ini next to the launcher).
 std::string IniGet(const char* key, const char* def = "");

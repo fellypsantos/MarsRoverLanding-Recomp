@@ -32,6 +32,8 @@ std::atomic<bool> g_busy{false};
 std::atomic<bool> g_cancel{false};
 std::atomic<uint64_t> g_bytes_done{0};
 std::atomic<bool> g_play_started{false};
+std::atomic<bool> g_console{false};
+std::atomic<bool> g_input_rejected{false};
 Paths g_paths;
 
 namespace {
@@ -547,6 +549,68 @@ std::wstring KitEnvironment() {
 // ---------------------------------------------------------------------------
 // Build status.
 
+// The port's sources by SHA-256, one "<sha256> <path>" line each, kept in
+// recomp\out\build\win-amd64\sources.sha256 after every build. An update
+// unpacked over the folder may bring sources older than the build, so their
+// times alone cannot tell that they changed.
+fs::path SourceStampPath() { return g_paths.build_dir / L"sources.sha256"; }
+
+std::vector<std::string> SourceStamp() {
+  std::vector<fs::path> files;
+  std::error_code ec;
+  for (auto* f : {L"CMakeLists.txt", L"CMakePresets.json", L"marsrover_manifest.toml"})
+    files.push_back(g_paths.recomp / f);
+  for (auto& dir : {g_paths.recomp / L"src", g_paths.recomp / L"third_party"})
+    for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator();
+         it.increment(ec))
+      if (it->is_regular_file()) files.push_back(it->path());
+  std::sort(files.begin(), files.end());
+  std::vector<std::string> lines;
+  for (auto& f : files) {
+    std::string hex;
+    if (!Sha256File(f, hex, nullptr)) hex = "missing";
+    std::string rel = U8(f.lexically_relative(g_paths.recomp));
+    std::replace(rel.begin(), rel.end(), '\\', '/');
+    lines.push_back(hex + " " + rel);
+  }
+  return lines;
+}
+
+// The stamp of the last build; empty when there is none (built before stamps).
+std::vector<std::string> ReadSourceStamp() {
+  std::vector<std::string> lines;
+  std::ifstream in(SourceStampPath());
+  for (std::string l; std::getline(in, l);)
+    if (!l.empty()) lines.push_back(l);
+  return lines;
+}
+
+void WriteSourceStamp() {
+  std::ofstream out(SourceStampPath(), std::ios::binary | std::ios::trunc);
+  for (auto& l : SourceStamp()) out << l << "\n";
+}
+
+// Before a build: the sources that differ from the last build's get the
+// current time, so Ninja (and CMake, for CMakeLists.txt) rebuild them.
+void TouchChangedSources() {
+  std::vector<std::string> old = ReadSourceStamp(), now = SourceStamp();
+  if (old.empty() || old == now) return;
+  std::error_code ec;
+  const auto t = fs::file_time_type::clock::now();
+  auto path_of = [](const std::string& l) { return l.substr(l.find(' ') + 1); };
+  std::vector<std::string> now_paths;
+  for (auto& l : now) {
+    now_paths.push_back(path_of(l));
+    if (std::find(old.begin(), old.end(), l) == old.end()) {
+      Log("changed since the last build: " + path_of(l));
+      fs::last_write_time(g_paths.recomp / fs::path(Widen(path_of(l))), t, ec);
+    }
+  }
+  for (auto& l : old)
+    if (std::find(now_paths.begin(), now_paths.end(), path_of(l)) == now_paths.end())
+      fs::last_write_time(g_paths.recomp / L"CMakeLists.txt", t, ec);  // a file went away
+}
+
 void DetectBuild(Status& st) {
   std::error_code ec;
   st.built = fs::exists(g_paths.exe, ec);
@@ -564,6 +628,10 @@ void DetectBuild(Status& st) {
     for (auto it = fs::recursive_directory_iterator(dir, ec); !ec && it != fs::recursive_directory_iterator();
          it.increment(ec))
       if (it->is_regular_file() && newer(it->path())) st.stale = true;
+  if (!st.stale) {
+    std::vector<std::string> stamp = ReadSourceStamp();
+    if (!stamp.empty() && stamp != SourceStamp()) st.stale = true;
+  }
   auto sys = std::chrono::clock_cast<std::chrono::system_clock>(exe_time);
   std::time_t t = std::chrono::system_clock::to_time_t(sys);
   std::tm tm{};
@@ -671,6 +739,7 @@ void Log(const std::string& line) {
   }
   g_logfile << line << "\r\n";
   g_logfile.flush();
+  if (g_console) ConsoleWrite(line);
   g_log.push_back(line);
   if (g_log.size() > 4000) g_log.erase(g_log.begin(), g_log.begin() + 1000);
 }
@@ -743,6 +812,7 @@ bool ImportGame(const fs::path& picked) {
     int rc = RunProcess(Quote(SystemDir() / L"tar.exe") + L" -xf " + Quote(source) + L" -C " + Quote(import_tmp),
                         g_paths.root, Log);
     if (rc != 0) {
+      g_input_rejected = rc != kRunCancelled;
       if (rc != kRunCancelled)
         SetMessage(true, L("Não foi possível descompactar o .zip (veja os detalhes).",
                            "Could not unpack the .zip (see the details)."));
@@ -761,6 +831,7 @@ bool ImportGame(const fs::path& picked) {
     FindGame(source, extracted, god);
   }
   if (extracted.empty() && god.empty()) {
+    g_input_rejected = true;
     SetMessage(true, L("Não encontrei o jogo aí. Escolha a pasta do pacote GOD (58480836), o .zip dele "
                        "ou uma pasta com o default.xex.",
                        "No game found there. Pick the GOD package folder (58480836), its .zip or a "
@@ -785,6 +856,7 @@ bool ImportGame(const fs::path& picked) {
     int rc = RunProcess(Quote(g_paths.rexglue) + L" vfs dump " + Quote(god) + L" " + Quote(target), g_paths.root, Log);
     if (rc != 0) {
       fs::remove_all(target, ec);
+      g_input_rejected = rc != kRunCancelled;
       if (rc != kRunCancelled)
         SetMessage(true, L("Falha ao extrair o pacote GOD (veja os detalhes).",
                            "Extracting the GOD package failed (see the details)."));
@@ -804,6 +876,7 @@ bool ImportGame(const fs::path& picked) {
       fs::create_directories((target / rel).parent_path(), ec);
       if (!fs::copy_file(extracted / rel, target / rel, fs::copy_options::overwrite_existing, ec)) {
         fs::remove_all(target, ec);
+        g_input_rejected = true;
         SetMessage(true, Format(L("Falta o arquivo %s na pasta escolhida.",
                                   "The picked folder lacks %s."), f.path));
         return false;
@@ -826,6 +899,7 @@ bool ImportGame(const fs::path& picked) {
   if (s != GameState::Ok) {
     fs::remove_all(target, ec);
     if (s == GameState::Unknown) return false;  // cancelled
+    g_input_rejected = true;
     SetMessage(true, std::string(L("Esta cópia não é a versão suportada do Mars Rover Landing: ",
                                    "This copy is not the supported release of Mars Rover Landing: ")) +
                          detail);
@@ -923,6 +997,17 @@ bool BuildGame() {
     return false;
   }
   std::error_code ec;
+  // Saves set aside by a clean start (below) go back, also after a run that
+  // was stopped half way.
+  auto restore_user = [&] {
+    fs::path user = g_paths.exe.parent_path() / L"user";
+    fs::path kept = g_paths.build_dir.parent_path() / L"user.keep";
+    if (fs::exists(kept, ec) && !fs::exists(user, ec)) {
+      fs::create_directories(user.parent_path(), ec);
+      fs::rename(kept, user, ec);
+    }
+  };
+  restore_user();
 
   // Start clean when the build tree was configured from another folder (the
   // starter was moved or renamed: stale absolute paths) or with another
@@ -932,6 +1017,7 @@ bool BuildGame() {
     std::string line, home;
     while (std::getline(cache, line))
       if (line.rfind("CMAKE_HOME_DIRECTORY:INTERNAL=", 0) == 0) home = line.substr(30);
+    cache.close();  // open, it kept the build tree from being removed below
     bool other_folder = !home.empty() && !fs::equivalent(fs::path(Widen(home)), g_paths.recomp, ec);
     bool other_kit = !home.empty() && IniGet("build_kit") != kKitId;
     if (other_folder || other_kit) {
@@ -944,14 +1030,26 @@ bool BuildGame() {
         std::ifstream in(toml, std::ios::binary);
         saved.assign(std::istreambuf_iterator<char>(in), {});
       }
+      // So do their saves (user\, next to it): moved aside and back.
+      fs::path user = g_paths.exe.parent_path() / L"user";
+      fs::path kept = g_paths.build_dir.parent_path() / L"user.keep";
+      if (fs::exists(user, ec) && !fs::exists(kept, ec)) fs::rename(user, kept, ec);
+      if (ec) {
+        SetMessage(true, L("Não foi possível guardar a pasta user (algum arquivo aberto?).",
+                           "Could not set the user folder aside (a file still open?)."));
+        return false;
+      }
       fs::remove_all(g_paths.build_dir, ec);
+      if (ec) Log("could not remove the build tree: " + ec.message());
       if (!saved.empty()) {
         fs::create_directories(toml.parent_path(), ec);
         std::ofstream(toml, std::ios::binary) << saved;
       }
       if (other_folder) fs::remove_all(g_paths.recomp / L"generated", ec);
+      restore_user();
     }
   }
+  TouchChangedSources();
 
   std::wstring env = KitEnvironment();
   fs::path cmake = g_paths.kit / L"cmake/bin/cmake.exe";
@@ -991,6 +1089,7 @@ bool BuildGame() {
     // PC without the VC++ Redistributable runs it too.
     if (!CopyFiles(g_paths.kit / L"redist", g_paths.exe.parent_path(), L".dll"))
       Log("warning: could not copy the VC++ runtime DLLs");
+    WriteSourceStamp();
   }
   RefreshTools();
   if (rc != 0) {
@@ -1004,7 +1103,7 @@ bool BuildGame() {
   return true;
 }
 
-bool LaunchGame(std::string& error) {
+bool LaunchGame(std::string& error, int* wait_exit) {
   std::error_code ec;
   if (!fs::exists(g_paths.exe, ec)) {
     error = L("O jogo ainda não foi compilado.", "The game is not built yet.");
@@ -1020,7 +1119,13 @@ bool LaunchGame(std::string& error) {
     return false;
   }
   CloseHandle(pi.hThread);
-  CloseHandle(pi.hProcess);
   Log("game started: " + Narrow(cl));
+  if (wait_exit) {  // --play --wait: the launcher lasts as long as the game
+    DWORD code = 0;
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    GetExitCodeProcess(pi.hProcess, &code);
+    *wait_exit = int(code);
+  }
+  CloseHandle(pi.hProcess);
   return true;
 }
