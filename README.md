@@ -2,6 +2,8 @@
 
 *Português: [README.pt-BR.md](README.pt-BR.md)*
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native Windows port of **Mars Rover Landing** (Xbox 360 + Kinect, 2012), made by **static
 recompilation**: the game's PowerPC code is translated to C++ and compiled on your own PC. Play it
 with a **Kinect**, just like on the console, or with a **gamepad**.
@@ -19,7 +21,7 @@ with a **Kinect**, just like on the console, or with a **gamepad**.
 
 ## Download and play
 
-1. Go to **[Releases](../../releases/latest)** and download `MarsRoverLanding-PC-starter-<version>.zip`.
+1. Go to **[Releases](../../releases/latest)** and download `MarsRoverLanding-PC-starter-<version>-Windows-x64.zip`.
 2. Extract **all of it** to a folder you can write to (e.g. `C:\Games\MarsRover`).
 3. Open **`Mars Rover Launcher.exe`** and **pick your copy of the game**: the GOD package folder
    (`58480836\...`), its `.zip`, or an extracted folder with `default.xex`. You can also drop it on the
@@ -38,6 +40,10 @@ with a **Kinect**, just like on the console, or with a **gamepad**.
    launcher and in game (**F1**, or **View + Start** on the pad).
 
 Shortcut that starts the game at once: `"Mars Rover Launcher.exe" --play`.
+
+**With [RecompLauncher](https://recomplauncher.com):** install the game there and pick your copy on
+its setup screen. RecompLauncher runs the same setup (check, build kit, build) and then starts the
+game with PLAY; the settings below are on the game's page too.
 
 ### Requirements
 
@@ -145,7 +151,15 @@ scripts\    starter packaging, pinned lists (game and kit), test capture
 ```
 
 - Launcher command line: `--setup <path>` (same as picking the game), `--import <path>`,
-  `--accept-license`, `--install-tools`, `--build`, `--quit-when-done`, `--play`.
+  `--accept-license`, `--install-tools`, `--build`, `--quit-when-done`, `--play` (with `--wait`: stay
+  until the game closes and exit with its code).
+- `--prepare [--game=<path>] [--accept-license]`: the whole setup with no window, for
+  [RecompLauncher](https://recomplauncher.com) (`recomplauncher.json`). It prints
+  `progress <0..1> <text>` lines and the log on stdout, `progress 1 Already built` when the build is
+  current, and `wrong-input game <reason>` when the copy is wrong. The copy stays in `extracted\`, so
+  a new release builds again without it. Every build records the port's sources by SHA-256
+  (`recomp\out\build\win-amd64\sources.sha256`), so changed files are rebuilt even when an update
+  unpacks them with older times.
 - `scripts\make_starter.ps1` builds the starter zip and refuses anything that looks like game data.
 - `launcher\src\game_files.inc` (names, sizes and SHA-256 of the supported copy) comes from
   `scripts\gen_game_files.py`. `launcher\src\toolchain.inc` (the kit) comes from

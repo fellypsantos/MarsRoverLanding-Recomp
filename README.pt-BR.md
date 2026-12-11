@@ -3,6 +3,8 @@
 *English: [README.md](README.md). O README em inglês é o principal e traz também como o port foi
 feito, as funcionalidades e detalhes para desenvolvedores.*
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Port nativo para Windows do **Mars Rover Landing** (Xbox 360 + Kinect, 2012), feito por
 **recompilação estática**: o código PowerPC do jogo é traduzido para C++ e compilado no seu PC.
 Joga-se com o **Kinect**, como no console, ou com um **controle**.
@@ -14,7 +16,7 @@ Joga-se com o **Kinect**, como no console, ou com um **controle**.
 
 ## Baixar e jogar
 
-1. Entre em **[Releases](../../releases/latest)** e baixe `MarsRoverLanding-PC-starter-<versão>.zip`.
+1. Entre em **[Releases](../../releases/latest)** e baixe `MarsRoverLanding-PC-starter-<versão>-Windows-x64.zip`.
 2. Extraia **tudo** numa pasta com permissão de escrita (ex.: `C:\Jogos\MarsRover`).
 3. Abra o **`Mars Rover Launcher.exe`** e **escolha a sua cópia do jogo**: a pasta do pacote GOD
    (`58480836\...`), o `.zip` dele, ou uma pasta já extraída com o `default.xex`. Também dá para
@@ -34,6 +36,10 @@ Joga-se com o **Kinect**, como no console, ou com um **controle**.
    outras) ficam no launcher e no jogo (**F1**, ou **View + Start** no controle).
 
 Atalho para jogar direto: `"Mars Rover Launcher.exe" --play`.
+
+**Com o [RecompLauncher](https://recomplauncher.com):** instale o jogo por lá e escolha a sua cópia
+na tela de preparação. O RecompLauncher faz a mesma preparação (conferência, kit, compilação) e depois
+abre o jogo pelo JOGAR; as configurações também ficam na página do jogo.
 
 ### Requisitos
 
