@@ -1,12 +1,13 @@
 # Builds the starter zip a player downloads: the launcher, the port's source
-# (recomp\) and the notices. It never holds anything of the game: the script
+# (recomp\), recomplauncher.json (RecompLauncher reads it at the top of the zip)
+# and the notices. It never holds anything of the game: the script
 # stops if a staged file looks like game data or generated code.
-#   scripts\make_starter.ps1                 -> dist\MarsRoverLanding-PC-starter-<version>.zip
+#   scripts\make_starter.ps1                 -> dist\MarsRoverLanding-PC-starter-<version>-Windows-x64.zip
 #   scripts\make_starter.ps1 -StageOnly -Dest C:\somewhere\folder   (no zip; for tests)
-param([string]$Version = '0.1.0', [string]$Dest = '', [switch]$StageOnly, [switch]$NoLauncherBuild)
+param([string]$Version = '0.1.1', [string]$Dest = '', [switch]$StageOnly, [switch]$NoLauncherBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$name = "MarsRoverLanding-PC-starter-$Version"
+$name = "MarsRoverLanding-PC-starter-$Version-Windows-x64"
 if (-not $Dest) { $Dest = Join-Path $root "dist\$name" }
 
 if (-not $NoLauncherBuild) { & (Join-Path $root 'launcher\build.ps1') }
@@ -29,6 +30,7 @@ Copy-Item (Join-Path $root 'Mars Rover Launcher.exe') $Dest
 foreach ($f in 'README.md', 'README.pt-BR.md', 'LICENSE', 'THIRD_PARTY.md') {
   if (Test-Path (Join-Path $root $f)) { Copy-Item (Join-Path $root $f) $Dest }
 }
+Copy-Item (Join-Path $root 'recomplauncher.json') $Dest  # required: every release carries it
 New-Item -ItemType Directory -Force (Join-Path $Dest 'recomp') | Out-Null
 foreach ($f in 'CMakeLists.txt', 'CMakePresets.json', 'marsrover_manifest.toml') {
   Copy-Item (Join-Path $root "recomp\$f") (Join-Path $Dest 'recomp')
